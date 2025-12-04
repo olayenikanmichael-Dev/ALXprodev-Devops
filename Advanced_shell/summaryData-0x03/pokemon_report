@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+DATADIR="../pokemon_data"
+OUT="pokemon_report.csv"
+command -v jq >/dev/null || { echo "jq required"; exit 1; }
+
+echo "Name,Height (m),Weight (kg)" > "$OUT"
+
+for f in "$DATADIR"/*.json; do
+  [ -f "$f" ] || continue
+  name=$(jq -r '.name // empty' "$f")
+  h=$(jq -r '.height // empty' "$f")
+  w=$(jq -r '.weight // empty' "$f")
+  if [ -z "$name" ] || [ -z "$h" ] || [ -z "$w" ]; then
+    echo "Skipping $f (missing fields)" >&2
+    continue
+  fi
+  h_m=$(awk -v x="$h" 'BEGIN{printf "%.1f", x/10}')
+  w_kg=$(awk -v x="$w" 'BEGIN{printf "%.1f", x/10}')
+  name_cap=$(echo "$name" | awk '{ $0=tolower($0); sub(".", toupper(substr($0,1,1))); print }')
+  echo "${name_cap},${h_m},${w_kg}" >> "$OUT"
+done
+
+echo "CSV Report generated at: $OUT"
+cat "$OUT"
+echo
+awk -F, 'NR>1{h+=$2; w+=$3; n++} END{ if(n>0){ printf "Average Height: %.2f m\nAverage Weight: %.2f kg\n", h/n, w/n} else print "No data"}' "$OUT"
